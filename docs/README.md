@@ -13,6 +13,8 @@
 | [measurements/v0.4/README.md](measurements/v0.4/README.md) | v0.4 的温度标定、分条件 accept 门限、false-accept 预算和独立测试结果 |
 | [metrology.md](metrology.md) | v0.5 的相机标定、平面测量、像素到毫米、不确定度和 Gauge R&R |
 | [measurements/v0.5/README.md](measurements/v0.5/README.md) | v0.5 合成相机验证的真实数字、口径和限制 |
+| [uncertainty-budget.md](uncertainty-budget.md) | v0.7 的不确定度预算门限、固定置信度/预算/纯云端三组消融 |
+| [measurements/v0.7/README.md](measurements/v0.7/README.md) | v0.7 真实测量数据状态：接口已实现，CSV 待采 |
 | [protocol.md](protocol.md) | MQTT topic、QoS、心跳、离线缓冲、去重、错误处理的具体约定 |
 | [adr/0001-mqtt-vs-socket.md](adr/0001-mqtt-vs-socket.md) | 为什么主线选 MQTT 而不是裸 Socket/WebSocket/ZeroMQ？ |
 | [measurements/README.md](measurements/README.md) | 1000 帧带宽实验的口径、命令和原始结果 |
@@ -28,8 +30,9 @@
 6. **测量结论必须带口径。** 延迟区分 capture→emit 与 capture→publish；置信度只有经过标定才称为概率；时间戳区分 `synced/unsynced`；控制输出必须经过联锁，不能把模型结果直接当执行信号。
 7. **分条件验收必须有预算。** 每个条件单独选 accept 门限时，必须同时报告 coverage、selective accuracy 和 false-accept；样本不足 `min_samples` 时回退全局默认，不硬拟合。
 8. **毫米数字必须带平面假设和不确定度。** v0.5 只测与棋盘格共面的距离；合成验证不能冒充真实精度；没有 U(k=2) 和对照基准的“0.07 mm”不算测量结果。
-9. **板子只做采样，不跑视觉。** 串口协议是 NDJSON；板子只发自己的单调 `t_us`，不伪造 Unix 时间；PC 负责 wall clock、序号跟踪和校验。
-10. **小样本不能证明小风险。** `--risk-control wilson` 用单侧置信上界对照预算；40 条 0 误接受并不意味着 2% FAR 已被证明。论文/报告必须写样本量和区间。
+9. **预算门限必须先声明预算，再谈云端调用率。** v0.7 的 `budget_limit_mm` 是测量要求，不是从测试集调出来的；没有真实 `true_mm` 和云端重测值的 CSV，不发布真实 MAE/RMSE。
+10. **板子只做采样，不跑视觉。** 串口协议是 NDJSON；板子只发自己的单调 `t_us`，不伪造 Unix 时间；PC 负责 wall clock、序号跟踪和校验。
+11. **小样本不能证明小风险。** `--risk-control wilson` 用单侧置信上界对照预算；40 条 0 误接受并不意味着 2% FAR 已被证明。论文/报告必须写样本量和区间。
 
 ## 复现实验
 
@@ -99,6 +102,12 @@ python scripts/serial_monitor.py --port COM5 --baud 115200
 # 10) 浏览器上位机
 python -m ecvision.cloud
 # 打开 http://127.0.0.1:8000/dashboard
+
+# 11) v0.7 不确定度预算门限：需要真实 trial CSV（true_mm + 云端重测值）
+python scripts/run_uncertainty_budget.py --input data/budget-test.csv \
+  --target-mm 50 --lower-mm 49.9 --upper-mm 50.1 \
+  --budget-mm 0.10 --k 2 --confidence-threshold 0.90 \
+  --out research/results/budget-ablation
 ```
 
 ## 已知限制
